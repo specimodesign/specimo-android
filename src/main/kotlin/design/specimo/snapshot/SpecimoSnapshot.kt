@@ -40,7 +40,9 @@ import java.io.File
 object SpecimoSnapshot {
     @JvmStatic
     @JvmOverloads
-    fun capture(rule: ComposeContentTestRule, screen: String, state: String = "default", dark: Boolean = false, directory: File? = null): File {
+    fun capture(rule: ComposeContentTestRule, screen: String, state: String = "default", dark: Boolean = false, directory: File? = null, locale: String? = null): File {
+        // DSGN-285: `locale` records the language this test runs in (set it with Robolectric, e.g. @Config(qualifiers = "fr"));
+        // the check compares with the design in the same locale.
         rule.waitForIdle()
         val root = rule.onRoot(useUnmergedTree = true).fetchSemanticsNode()
         val density = rule.density.density
@@ -55,12 +57,13 @@ object SpecimoSnapshot {
 
         val dir = directory ?: File(System.getProperty("specimo.snapshots") ?: System.getenv("SPECIMO_SNAPSHOTS_DIR") ?: "build/specimo-snapshots")
         dir.mkdirs()
-        val base = "$screen.$state.${if (dark) "dark" else "light"}.android"
+        val base = "$screen.$state.${if (dark) "dark" else "light"}${locale?.let { ".$it" } ?: ""}.android"
         File(dir, "$base.png").outputStream().use { oneX.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val json = JSONObject()
             .put("format", 1).put("platform", "android").put("screen", screen).put("state", state)
             .put("theme", if (dark) "dark" else "light").put("width", widthDp.toDouble()).put("height", heightDp.toDouble())
             .put("image", "$base.png").put("elements", elements)
+        if (locale != null) json.put("locale", locale)
         val file = File(dir, "$base.specimo.json")
         file.writeText(json.toString(2))
         return file
