@@ -47,7 +47,8 @@ object SpecimoSnapshot {
         val root = rule.onRoot(useUnmergedTree = true).fetchSemanticsNode()
         val density = rule.density.density
         val elements = JSONArray()
-        walk(root, density, elements)
+        entry(root, density)?.let { elements.put(it) }
+        for (e in readingOrder(root, density)) elements.put(e)
 
         val bounds = root.boundsInRoot
         val widthDp = bounds.width / density
@@ -101,23 +102,64 @@ object SpecimoSnapshot {
         n.children.flatMap { c -> listOfNotNull(c.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }) + descendantText(c) }
             .filter { it.isNotBlank() }.joinToString(" ")
 
-    private fun walk(n: SemanticsNode, density: Float, out: JSONArray) {
+    /** One element of the snapshot, or null for nodes that are neither tagged nor have a role. */
+    private fun entry(n: SemanticsNode, density: Float): JSONObject? {
         val c = n.config
         val tag = c.getOrNull(SemanticsProperties.TestTag)
         val text = c.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
         val desc = c.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
         val r = role(n)
-        if (tag != null || r != null) {
+        if (tag == null && r == null) return null
+        val b = n.boundsInRoot
+        val e = JSONObject()
+            .put("role", r ?: JSONObject.NULL)
+            .put("label", desc ?: text ?: if (r == "button" || r == "checkbox" || r == "switch") descendantText(n) else "")
+            .put("frame", JSONArray(listOf(b.left / density, b.top / density, b.width / density, b.height / density).map { it.toDouble() }))
+        if (tag != null) e.put("id", tag)
+        if (text != null && (r == null || r == "text" || r == "heading")) e.put("text", text)
+        c.getOrNull(SemanticsProperties.EditableText)?.let { if (it.text.isNotEmpty()) e.put("value", it.text) }
+        return e
+    }
+
+    private class Unit(val top: Float, val bottom: Float, val left: Float, val index: Float, val entries: List<JSONObject>)
+
+    private fun sameRow(a: Unit, b: Unit): Boolean {
+        val ha = a.bottom - a.top
+        val hb = b.bottom - b.top
+        val overlap = minOf(a.bottom, b.bottom) - maxOf(a.top, b.top)
+        val contains = (b.top >= a.top && b.bottom <= a.bottom && ha > hb * 1.5f) || (a.top >= b.top && a.bottom <= b.bottom && hb > ha * 1.5f)
+        return overlap > minOf(ha, hb) / 2 && !contains
+    }
+
+    /**
+     * DSGN-290: the elements of a traversal group in TalkBack's order: by traversalIndex, then rows top to bottom, then
+     * start to end. Containers that aren't traversal groups are flattened; nested groups stay together.
+     */
+    private fun readingOrder(group: SemanticsNode, density: Float): List<JSONObject> {
+        val units = mutableListOf<Unit>()
+        fun collect(n: SemanticsNode) {
             val b = n.boundsInRoot
-            val e = JSONObject()
-                .put("role", r ?: JSONObject.NULL)
-                .put("label", desc ?: text ?: if (r == "button" || r == "checkbox" || r == "switch") descendantText(n) else "")
-                .put("frame", JSONArray(listOf(b.left / density, b.top / density, b.width / density, b.height / density).map { it.toDouble() }))
-            if (tag != null) e.put("id", tag)
-            if (text != null && (r == null || r == "text" || r == "heading")) e.put("text", text)
-            c.getOrNull(SemanticsProperties.EditableText)?.let { if (it.text.isNotEmpty()) e.put("value", it.text) }
-            out.put(e)
+            val index = n.config.getOrElse(SemanticsProperties.TraversalIndex) { 0f }
+            if (n.config.getOrElse(SemanticsProperties.IsTraversalGroup) { false }) {
+                units += Unit(b.top, b.bottom, b.left, index, listOfNotNull(entry(n, density)) + readingOrder(n, density))
+                return
+            }
+            entry(n, density)?.let { units += Unit(b.top, b.bottom, b.left, index, listOf(it)) }
+            for (child in n.children) collect(child)
         }
-        for (child in n.children) walk(child, density, out)
+        for (child in group.children) collect(child)
+        val sorted = units.sortedWith(compareBy<Unit> { it.index }.thenBy { it.top }.thenBy { it.left })
+        val out = mutableListOf<JSONObject>()
+        var i = 0
+        while (i < sorted.size) {
+            // a row: units overlapping the row's first unit by more than half the smaller height, read start to end
+            // (a much taller box that contains the other, like a card around its text, is not on the same row)
+            val first = sorted[i]
+            var j = i + 1
+            while (j < sorted.size && sorted[j].index == first.index && sameRow(first, sorted[j])) j++
+            sorted.subList(i, j).sortedBy { it.left }.forEach { out += it.entries }
+            i = j
+        }
+        return out
     }
 }

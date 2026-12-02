@@ -6,7 +6,7 @@
 // settings.gradle.kts
 dependencyResolutionManagement { repositories { google(); mavenCentral(); maven("https://jitpack.io") } }
 // your module's build.gradle.kts
-testImplementation("com.github.specimodesign:specimo-android:0.2.0")
+testImplementation("com.github.specimodesign:specimo-android:0.2.1")
 ```
 
 Docs: https://specimo.design/docs/shipped-parity
