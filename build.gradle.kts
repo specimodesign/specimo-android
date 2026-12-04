@@ -1,6 +1,6 @@
-// Specimo shipped parity helper for Compose tests (DSGN-216). Published through JitPack:
+// Specimo capture helper for Compose and Android Views tests (shipped parity and import). Published through JitPack:
 //   repositories { maven("https://jitpack.io") }
-//   testImplementation("com.github.specimodesign:specimo-android:0.1.0")
+//   testImplementation("com.github.specimodesign:specimo-android:0.3.0")
 plugins {
   id("com.android.library") version "8.11.0"
   id("org.jetbrains.kotlin.android") version "2.1.20"
@@ -9,13 +9,14 @@ plugins {
 }
 
 group = "com.github.specimodesign"
-version = System.getenv("VERSION") ?: "0.1.0"
+version = System.getenv("VERSION") ?: "0.3.0"
 
 android {
   namespace = "design.specimo.snapshot"
   compileSdk = 36
   defaultConfig { minSdk = 24 }
   buildFeatures { compose = true }
+  testOptions { unitTests { isIncludeAndroidResources = true } }
   compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
   publishing { singleVariant("release") { withSourcesJar() } }
 }
@@ -26,7 +27,14 @@ dependencies {
   implementation(bom)
   implementation("androidx.compose.ui:ui")
   implementation("androidx.compose.ui:ui-test-junit4")
+  implementation("androidx.compose.ui:ui-tooling-data")
+  implementation("androidx.compose.foundation:foundation")
   implementation("androidx.activity:activity-compose:1.10.1")
+  testImplementation(bom)
+  testImplementation("junit:junit:4.13.2")
+  testImplementation("org.robolectric:robolectric:4.15.1")
+  testImplementation("androidx.compose.material3:material3")
+  debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 afterEvaluate {
@@ -37,7 +45,7 @@ afterEvaluate {
         artifactId = "specimo-android"
         pom {
           name.set("Specimo shipped parity for Android")
-          description.set("Writes Specimo snapshots of Compose screens for `specimo check --native android`.")
+          description.set("Writes Specimo snapshots of Compose and Android Views screens for `specimo check --native android` and `specimo import screens --native android`.")
           url.set("https://github.com/specimodesign/specimo-android")
           licenses { license { name.set("MIT"); url.set("https://opensource.org/licenses/MIT") } }
         }

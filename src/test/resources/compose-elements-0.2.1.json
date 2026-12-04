@@ -1,0 +1,68 @@
+[
+  {
+    "role": null,
+    "label": "",
+    "frame": [
+      24,
+      40,
+      345,
+      147.5
+    ],
+    "id": "event-card"
+  },
+  {
+    "role": "text",
+    "label": "Jazz night",
+    "frame": [
+      40,
+      56,
+      103,
+      26
+    ],
+    "text": "Jazz night"
+  },
+  {
+    "role": "text",
+    "label": "Piec Art, 20:00",
+    "frame": [
+      40,
+      94,
+      97,
+      17.5
+    ],
+    "text": "Piec Art, 20:00"
+  },
+  {
+    "role": "button",
+    "label": "Buy ticket",
+    "frame": [
+      240,
+      125.5,
+      113,
+      44
+    ],
+    "id": "buy@button:primary"
+  },
+  {
+    "role": "text",
+    "label": "From 40 zł",
+    "frame": [
+      40,
+      139,
+      70.5,
+      17.5
+    ],
+    "text": "From 40 zł"
+  },
+  {
+    "role": "text",
+    "label": "Buy ticket",
+    "frame": [
+      260,
+      137.5,
+      73,
+      20
+    ],
+    "text": "Buy ticket"
+  }
+]
